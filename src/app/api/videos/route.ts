@@ -41,8 +41,23 @@ export const POST = handle(async (req) => {
     size_bytes: obj.ContentLength || null,
   }).select('id').single();
   if (error) throw error;
+  await startTranscode(data.id);
   return { id: data.id };
 });
+
+// Ask GitHub Actions to compress the new video. If it fails, the original still plays.
+async function startTranscode(videoId: string) {
+  const repo = process.env.GITHUB_REPO, token = process.env.GITHUB_DISPATCH_TOKEN;
+  if (!repo || !token) return;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${repo}/dispatches`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+      body: JSON.stringify({ event_type: 'transcode', client_payload: { video_id: videoId } }),
+    });
+    if (!r.ok) console.error('transcode dispatch failed', r.status, await r.text());
+  } catch (e) { console.error('transcode dispatch failed', e); }
+}
 
 // Delete own video and its files.
 export const DELETE = handle(async (req) => {

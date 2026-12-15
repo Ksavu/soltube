@@ -61,9 +61,20 @@ npm run dev                  # http://localhost:3000
 Import the repo, add every variable from `.env.example` under Environment Variables, and deploy. Add the production domain to the Supabase Redirect URLs and the R2 CORS policy.
 Note: the Vercel Hobby plan is for non-commercial use only. Move to Pro once tips go live on mainnet.
 
+## 6. Video compression (GitHub Actions)
+
+After each upload the app triggers `.github/workflows/transcode.yml`. The worker downloads the original from R2, re-encodes it to H.264 (max 1080p, CRF 23, faststart), uploads the new file, updates the video row and deletes the original. If the new file isn't at least 10% smaller, the original stays.
+
+1. Supabase SQL Editor: run `supabase/migrations/0003_processed.sql`.
+2. GitHub repo → Settings → Secrets and variables → Actions → New repository secret, one for each of: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (same values as `.env.local`).
+3. GitHub → Settings (your account) → Developer settings → Fine-grained tokens → Generate: only this repo, permission **Contents: Read and write**. Put it in Vercel as `GITHUB_DISPATCH_TOKEN`, and add `GITHUB_REPO=owner/repo`.
+4. Already uploaded videos: repo → Actions → Transcode videos → Run workflow → `all`.
+
+Private repos get 2,000 free Actions minutes a month; public repos are unlimited.
+
 ## Known limits (MVP)
 
-- No transcoding. The video plays exactly as uploaded, so MP4 (H.264) up to 1080p is recommended. The upload page checks resolution and length.
+- Until the worker finishes (a few minutes), the original upload is served.
 - Anonymous views are counted on every play. Signed-in users count at most once a day per video.
 - No content reporting or moderation yet. Add it before opening to the public.
 - SolCoins are database points, not a token.
